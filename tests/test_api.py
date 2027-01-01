@@ -74,7 +74,7 @@ def test_health(client: TestClient) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["service"] == "realworld-lite"
-    assert body["version"] == "2.1.0"
+    assert body["version"] == "2.1.1"
     assert "X-Request-ID" in resp.headers
 
 
