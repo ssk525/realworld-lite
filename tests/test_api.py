@@ -28,11 +28,17 @@ get_settings.cache_clear()
 from app.core.rate_limit import limiter  # noqa: E402
 from app.main import app  # noqa: E402
 
-engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+# In-memory SQLite by default. CI also runs these tests against PostgreSQL.
+# The tables are dropped before every test, so never point this at a database you need.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+if TEST_DATABASE_URL:
+    engine = create_engine(TEST_DATABASE_URL)
+else:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
@@ -187,6 +193,8 @@ def test_favorites_and_pagination(client: TestClient) -> None:
     assert page1.json()["meta"]["total"] == 3
     assert page1.json()["meta"]["page_size"] == 2
     assert len(page1.json()["items"]) == 2
+
+    assert [a["title"] for a in page1.json()["items"]] == ["Post 2", "Post 1"]
 
     slug = page1.json()["items"][0]["slug"]
     fav = client.post(f"/api/articles/{slug}/favorite", headers=bob)

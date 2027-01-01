@@ -114,13 +114,15 @@ def list_articles(
             )
         )
 
-    query = query.distinct()
+    # One row per article, even when a join matches several. Not DISTINCT: PostgreSQL refuses
+    # SELECT DISTINCT id ... ORDER BY created_at.
+    query = query.group_by(Article.id)
     total = query.count()
     pages = max(1, math.ceil(total / page_size)) if total else 0
     offset = (page - 1) * page_size
 
     id_rows = (
-        query.order_by(Article.created_at.desc())
+        query.order_by(Article.created_at.desc(), Article.id.desc())
         .offset(offset)
         .limit(page_size)
         .all()
