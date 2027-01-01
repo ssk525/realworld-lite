@@ -2,18 +2,31 @@
 
 import logging
 import sys
+from contextvars import ContextVar
 
 from app.core.config import get_settings
+
+# Set once per request by RequestContextMiddleware; "-" outside a request.
+request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
+
+
+class RequestIdFilter(logging.Filter):
+    """Adds the current request id to every record, including those from libraries."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = request_id_var.get()
+        return True
 
 
 def configure_logging() -> None:
     settings = get_settings()
     level = getattr(logging, settings.log_level.upper(), logging.INFO)
     root = logging.getLogger()
+    root.setLevel(level)
     if root.handlers:
-        root.setLevel(level)
         return
     handler = logging.StreamHandler(sys.stdout)
+    handler.addFilter(RequestIdFilter())
     handler.setFormatter(
         logging.Formatter(
             fmt="%(asctime)s | %(levelname)s | %(name)s | request_id=%(request_id)s | %(message)s",
@@ -21,15 +34,3 @@ def configure_logging() -> None:
         )
     )
     root.addHandler(handler)
-    root.setLevel(level)
-
-    # Inject default request_id so non-request logs still format
-    old_factory = logging.getLogRecordFactory()
-
-    def record_factory(*args, **kwargs):  # type: ignore[no-untyped-def]
-        record = old_factory(*args, **kwargs)
-        if not hasattr(record, "request_id"):
-            record.request_id = "-"
-        return record
-
-    logging.setLogRecordFactory(record_factory)
