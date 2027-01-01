@@ -88,6 +88,11 @@ jobs:
             -d '{"title":"CI post","description":"","body":"x","tag_list":["ci"]}'
           curl -sf "localhost:8000/api/articles?tag=ci" | python -c "import json,sys;assert json.load(sys.stdin)['meta']['total']==1"
 
+      - name: Run the tests against PostgreSQL
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg2://realworld:realworld@localhost:5432/realworld
+        run: pytest -q
+
   docker:
     runs-on: ubuntu-latest
     steps:
